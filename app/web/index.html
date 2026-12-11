@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tesla Voice Assistant · 语音控制台</title>
+  <style>
+    :root {
+      --bg: #0c1017;
+      --panel: #141a24;
+      --panel-alt: #1b2330;
+      --border: #273244;
+      --text: #e6edf5;
+      --muted: #8b9ab0;
+      --accent: #36d399;
+      --accent-dim: rgba(54, 211, 153, 0.14);
+      --blue: #52a8ff;
+      --warn: #f5b942;
+      --danger: #f87171;
+      --mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 0%, #152132 0%, var(--bg) 52%);
+      color: var(--text);
+      font: 15px/1.6 var(--sans);
+      padding: 24px 16px 48px;
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 18px 22px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+    .subtitle {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-family: var(--mono);
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .badge.ok { color: var(--accent); border-color: rgba(54, 211, 153, 0.35); background: var(--accent-dim); }
+    .badge.ok .dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .badge.busy { color: var(--warn); border-color: rgba(245, 185, 66, 0.4); }
+    .badge.busy .dot { background: var(--warn); }
+    .badge.err { color: var(--danger); border-color: rgba(248, 113, 113, 0.4); }
+    .badge.err .dot { background: var(--danger); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 16px;
+    }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    button, label.btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+      padding: 10px 15px;
+      border-radius: 10px;
+      font: 500 14px/1.2 var(--sans);
+      cursor: pointer;
+      transition: transform .08s ease, background .15s ease, border-color .15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    button:hover:not(:disabled), label.btn:hover {
+      border-color: var(--blue);
+      background: #222d3e;
+    }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary {
+      background: #173a2f;
+      border-color: rgba(54, 211, 153, 0.55);
+      color: #c8f9e4;
+    }
+    button.primary.recording {
+      background: #431c22;
+      border-color: rgba(248, 113, 113, 0.7);
+      color: #ffd4d4;
+    }
+    button.danger {
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fca5a5;
+    }
+    input[type="file"] { display: none; }
+
+    .meter-wrap {
+      height: 8px;
+      border-radius: 999px;
+      background: #0d131c;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--blue));
+      transition: width 60ms linear;
+    }
+
+    .bubble {
+      background: #0f151f;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      min-height: 74px;
+    }
+    .bubble .label {
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .bubble .content {
+      font-size: 17px;
+      font-weight: 500;
+      word-break: break-word;
+    }
+    .bubble .content.draft { color: var(--blue); }
+
+    .result-card {
+      display: none;
+      padding: 12px 15px;
+      border-radius: 10px;
+      background: var(--accent-dim);
+      border: 1px solid rgba(54, 211, 153, 0.35);
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .result-card.show { display: flex; }
+    .result-card .rc-title { font-size: 12px; color: #9be7c7; }
+    .result-card .rc-val { font-size: 18px; font-weight: 650; font-family: var(--mono); color: #ecfdf5; }
+
+    audio {
+      width: 100%;
+      height: 38px;
+      border-radius: 8px;
+    }
+
+    .log {
+      margin: 0;
+      padding: 12px;
+      height: 360px;
+      overflow-y: auto;
+      background: #0a0e14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font: 12px/1.55 var(--mono);
+      color: #b7c4d6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .hint {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .hint code {
+      font-family: var(--mono);
+      background: var(--panel-alt);
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: #d6e2f0;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Tesla 车载语音助手</h1>
+        <p class="subtitle">Vosk 中文流式识别 + AI 大模型对话 + 多引擎语音合成 · WebSocket 16 kHz PCM16LE</p>
+      </div>
+      <div class="badges">
+        <span id="llmBadge" class="badge"><span class="dot"></span>AI 检测中…</span>
+        <span id="wsBadge" class="badge"><span class="dot"></span>WS 未连接</span>
+        <span id="stateBadge" class="badge"><span class="dot"></span>IDLE</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>语音交互控制台</h2>
+        <div class="controls">
+          <button id="micBtn" class="primary">开始麦克风说话</button>
+          <button id="sampleBtn">测试样音（今天是几月几号）</button>
+          <label class="btn" for="fileInput">上传音频测试<input id="fileInput" type="file" accept="audio/*"></label>
+          <button id="cancelBtn" class="danger" disabled>取消本轮</button>
+        </div>
+
+        <div class="meter-wrap" aria-label="输入音量">
+          <div id="meter" class="meter-fill"></div>
+        </div>
+
+        <div class="bubble">
+          <div class="label" id="heardLabel">用户转写（DRAFT / FINAL）</div>
+          <div class="content" id="heardText">点击上方按钮开始一轮语音请求…</div>
+        </div>
+
+        <div class="bubble">
+          <div class="label" id="replyLabel">服务端回复（INTENT / REPLY）</div>
+          <div class="content" id="replyText">—</div>
+        </div>
+
+        <div id="infoCard" class="result-card">
+          <div>
+            <div class="rc-title" id="cardTitle">卡片</div>
+            <div class="rc-val" id="cardVal">—</div>
+          </div>
+          <span class="badge ok" id="intentBadge">intent</span>
+        </div>
+
+        <audio id="player" controls></audio>
+
+        <div class="hint">
+          支持任意中文自然对话（接入 AI 大模型），以及 <code>今天是几月几号</code>、<code>现在几点</code>、<code>打开空调</code>、<code>调低屏幕亮度</code> 等指令。
+          WebSocket 地址：<code id="wsUrlText"></code>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>协议事件流（等价 car-assist 生命周期）</h2>
+        <pre id="log" class="log"></pre>
+        <div class="controls">
+          <button id="reconnectBtn">重新连接 WS</button>
+          <button id="clearLogBtn">清空日志</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="card" id="ttsCompareCard">
+      <h2>TTS 音色对比试听（可通过 .env 中 TTS_ENGINE 一键切换）</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;">
+        <div style="background:var(--panel-alt);border:1px solid var(--border);border-radius:10px;padding:12px;">
+          <div style="font-weight:600;margin-bottom:4px;">melo（本地中英双语）</div>
+          <div class="subtitle" style="margin-bottom:8px;">44.1kHz · 零英文漏读 · 短句 ~493ms</div>
+          <audio controls preload="none" src="/tts-sample/melo.wav" style="width:100%;height:34px;"></audio>
+        </div>
+        <div style="background:var(--panel-alt);border:1px solid var(--border);border-radius:10px;padding:12px;">
+          <div style="font-weight:600;margin-bottom:4px;">matcha-baker（本地标贝女声）</div>
+          <div class="subtitle" style="margin-bottom:8px;">22kHz · 纯中文极速 · 短句 ~118ms</div>
+          <audio controls preload="none" src="/tts-sample/matcha-baker.wav" style="width:100%;height:34px;"></audio>
+        </div>
+        <div style="background:var(--panel-alt);border:1px solid var(--border);border-radius:10px;padding:12px;">
+          <div style="font-weight:600;margin-bottom:4px;">matcha-zh-en（本地极速版）</div>
+          <div class="subtitle" style="margin-bottom:8px;">16kHz · 超低延迟 · 短句 ~86ms</div>
+          <audio controls preload="none" src="/tts-sample/matcha-zh-en.wav" style="width:100%;height:34px;"></audio>
+        </div>
+        <div style="background:var(--panel-alt);border:1px solid var(--border);border-radius:10px;padding:12px;">
+          <div style="font-weight:600;margin-bottom:4px;">edge（微软云端晓晓）</div>
+          <div class="subtitle" style="margin-bottom:8px;">24kHz · 在线真人感 · 短句 ~1500ms</div>
+          <audio controls preload="none" src="/tts-sample/edge.wav" style="width:100%;height:34px;"></audio>
+        </div>
+        <div style="background:var(--panel-alt);border:1px solid rgba(54,211,153,0.45);border-radius:10px;padding:12px;">
+          <div style="font-weight:600;margin-bottom:4px;">gpt-realtime（OpenAI 实时语音）</div>
+          <div class="subtitle" style="margin-bottom:8px;">24kHz · 端到端直出 · 首音 433~864ms</div>
+          <audio controls preload="none" src="/tts-sample/gpt-realtime.wav" style="width:100%;height:34px;"></audio>
+        </div>
+        <div style="background:var(--panel-alt);border:1px solid rgba(54,211,153,0.45);border-radius:10px;padding:12px;">
+          <div style="font-weight:600;margin-bottom:4px;">gpt-realtime-2.1（最新实时语音）</div>
+          <div class="subtitle" style="margin-bottom:8px;">24kHz · 端到端直出 · 首音 808~1192ms</div>
+          <audio controls preload="none" src="/tts-sample/gpt-realtime-2.1.wav" style="width:100%;height:34px;"></audio>
+        </div>
+      </div>
+      <div class="hint" id="ttsActiveHint">当前生效 TTS 引擎加载中…</div>
+    </section>
+  </div>
+
+  <script>
+    const RATE = 16000;
+    const CHUNK_SAMPLES = RATE / 10; // 100 ms = 1600 samples = 3200 bytes
+    const wsProto = location.protocol === "https:" ? "wss:" : "ws:";
+    const WS_URL = `${wsProto}//${location.host}/ws`;
+    document.getElementById("wsUrlText").textContent = WS_URL;
+
+    const llmBadge = document.getElementById("llmBadge");
+    const wsBadge = document.getElementById("wsBadge");
+    const stateBadge = document.getElementById("stateBadge");
+    const micBtn = document.getElementById("micBtn");
+    const sampleBtn = document.getElementById("sampleBtn");
+    const fileInput = document.getElementById("fileInput");
+    const cancelBtn = document.getElementById("cancelBtn");
+    const reconnectBtn = document.getElementById("reconnectBtn");
+    const clearLogBtn = document.getElementById("clearLogBtn");
+    const meter = document.getElementById("meter");
+    const heardLabel = document.getElementById("heardLabel");
+    const heardText = document.getElementById("heardText");
+    const replyLabel = document.getElementById("replyLabel");
+    const replyText = document.getElementById("replyText");
+    const infoCard = document.getElementById("infoCard");
+    const cardTitle = document.getElementById("cardTitle");
+    const cardVal = document.getElementById("cardVal");
+    const intentBadge = document.getElementById("intentBadge");
+    const player = document.getElementById("player");
+    const logEl = document.getElementById("log");
+
+    let ws = null;
+    let currentTurn = null;
+    let expectSpeechBytes = 0;
+    let lastAudioUrl = null;
+    let streamingAbort = false;
+    let micCtx = null;
+    let micStream = null;
+    let micNode = null;
+    let pcmCarry = new Int16Array(0);
+    let sentChunks = 0;
+
+    function nowStr() {
+      return new Date().toTimeString().slice(0, 8);
+    }
+
+    function addLog(tag, msg) {
+      logEl.textContent += `[${nowStr()}] ${tag} ${msg}\n`;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function setWsBadge(cls, text) {
+      wsBadge.className = `badge ${cls}`;
+      wsBadge.innerHTML = `<span class="dot"></span>${text}`;
+    }
+
+    function setState(state, cls = "") {
+      stateBadge.className = `badge ${cls}`;
+      stateBadge.innerHTML = `<span class="dot"></span>${state}`;
+      const busy = !["IDLE", "DONE", "CANCELLED"].includes(state);
+      sampleBtn.disabled = busy;
+      cancelBtn.disabled = !busy || !currentTurn;
+    }
+
+    function ensureConnected() {
+      return new Promise((resolve, reject) => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          resolve(ws);
+          return;
+        }
+        if (ws && ws.readyState === WebSocket.CONNECTING) {
+          ws.addEventListener("open", () => resolve(ws), { once: true });
+          ws.addEventListener("error", (e) => reject(e), { once: true });
+          return;
+        }
+        setWsBadge("busy", "WS 连接中…");
+        ws = new WebSocket(WS_URL);
+        ws.binaryType = "arraybuffer";
+        ws.onopen = () => {
+          setWsBadge("ok", "WS 已连接");
+          addLog("WS", `connected ${WS_URL}`);
+          resolve(ws);
+        };
+        ws.onerror = (err) => {
+          setWsBadge("err", "WS 错误");
+          addLog("ERR", "WebSocket error");
+          reject(err);
+        };
+        ws.onclose = (ev) => {
+          setWsBadge("err", `WS 关闭 (${ev.code})`);
+          addLog("WS", `closed code=${ev.code} reason=${ev.reason || "-"}`);
+          stopMicResources();
+          currentTurn = null;
+          setState("IDLE");
+        };
+        ws.onmessage = handleMessage;
+      });
+    }
+
+    function handleMessage(ev) {
+      if (ev.data instanceof ArrayBuffer) {
+        addLog("RECV_BIN", `WAV ${ev.data.byteLength} bytes (expected ${expectSpeechBytes})`);
+        const blob = new Blob([ev.data], { type: "audio/wav" });
+        if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
+        lastAudioUrl = URL.createObjectURL(blob);
+        player.src = lastAudioUrl;
+        player.play().catch(() => {});
+        expectSpeechBytes = 0;
+        return;
+      }
+      const msg = JSON.parse(ev.data);
+      addLog("RECV", JSON.stringify(msg));
+      if (msg.type === "ready") {
+        currentTurn = msg.turn;
+        setState("LISTENING", "busy");
+        if (window._onReady) {
+          const cb = window._onReady;
+          window._onReady = null;
+          cb(msg.turn);
+        }
+      } else if (msg.type === "draft") {
+        heardLabel.textContent = "用户转写（DRAFT 实时修订）";
+        heardText.className = "content draft";
+        heardText.textContent = msg.text;
+      } else if (msg.type === "result") {
+        heardLabel.textContent = "用户转写（FINAL 最终结果）";
+        heardText.className = "content";
+        heardText.textContent = msg.heard || "（未检测到有效语音）";
+        replyLabel.textContent = `服务端回复 · intent=${msg.intent}`;
+        replyText.textContent = msg.reply;
+        if (msg.card) {
+          cardTitle.textContent = msg.card.title;
+          cardVal.textContent = msg.card.value;
+          intentBadge.textContent = msg.intent;
+          infoCard.classList.add("show");
+        } else {
+          infoCard.classList.remove("show");
+        }
+        setState("RENDERED", "busy");
+        const ack = { type: "rendered", turn: msg.turn };
+        ws.send(JSON.stringify(ack));
+        addLog("SEND", JSON.stringify(ack));
+      } else if (msg.type === "speech") {
+        expectSpeechBytes = msg.bytes;
+        setState("SPEAKING", "ok");
+      } else if (msg.type === "done") {
+        currentTurn = null;
+        setState("DONE", "ok");
+      } else if (msg.type === "cancelled") {
+        currentTurn = null;
+        setState("CANCELLED");
+      }
+    }
+
+    function resetTurnUI() {
+      heardLabel.textContent = "用户转写（等待语音…）";
+      heardText.className = "content draft";
+      heardText.textContent = "正在监听…";
+      replyLabel.textContent = "服务端回复";
+      replyText.textContent = "—";
+      infoCard.classList.remove("show");
+      meter.style.width = "0%";
+      sentChunks = 0;
+    }
+
+    async function beginTurn() {
+      await ensureConnected();
+      resetTurnUI();
+      streamingAbort = false;
+      const start = { type: "listen", format: "pcm_s16le", rate: RATE, channels: 1 };
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("等待 ready 超时")), 8000);
+        window._onReady = (turn) => {
+          clearTimeout(timer);
+          resolve(turn);
+        };
+        ws.send(JSON.stringify(start));
+        addLog("SEND", JSON.stringify(start));
+      });
+    }
+
+    function downsampleFloat32ToInt16(input, inRate, outRate) {
+      if (inRate === outRate) {
+        const out = new Int16Array(input.length);
+        for (let i = 0; i < input.length; i++) {
+          const s = Math.max(-1, Math.min(1, input[i]));
+          out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+        }
+        return out;
+      }
+      const ratio = inRate / outRate;
+      const outLen = Math.floor(input.length / ratio);
+      const out = new Int16Array(outLen);
+      for (let i = 0; i < outLen; i++) {
+        const idx = i * ratio;
+        const i0 = Math.floor(idx);
+        const i1 = Math.min(i0 + 1, input.length - 1);
+        const frac = idx - i0;
+        const sample = input[i0] * (1 - frac) + input[i1] * frac;
+        const s = Math.max(-1, Math.min(1, sample));
+        out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      }
+      return out;
+    }
+
+    function stopMicResources() {
+      if (micNode) {
+        micNode.disconnect();
+        micNode.onaudioprocess = null;
+        micNode = null;
+      }
+      if (micStream) {
+        micStream.getTracks().forEach((t) => t.stop());
+        micStream = null;
+      }
+      if (micCtx) {
+        micCtx.close().catch(() => {});
+        micCtx = null;
+      }
+      pcmCarry = new Int16Array(0);
+      meter.style.width = "0%";
+      micBtn.classList.remove("recording");
+      micBtn.textContent = "开始麦克风说话";
+    }
+
+    micBtn.onclick = async () => {
+      if (micStream) {
+        const turn = currentTurn;
+        stopMicResources();
+        if (turn && ws && ws.readyState === WebSocket.OPEN) {
+          setState("FINALIZING", "busy");
+          const endMsg = { type: "end", turn };
+          ws.send(JSON.stringify(endMsg));
+          addLog("SEND", `${JSON.stringify(endMsg)} (chunks=${sentChunks})`);
+        }
+        return;
+      }
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
+        });
+        const turn = await beginTurn();
+        micCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = micCtx.createMediaStreamSource(micStream);
+        micNode = micCtx.createScriptProcessor(4096, 1, 1);
+        pcmCarry = new Int16Array(0);
+        micNode.onaudioprocess = (e) => {
+          if (!currentTurn || !ws || ws.readyState !== WebSocket.OPEN) return;
+          const ch = e.inputBuffer.getChannelData(0);
+          let sum = 0;
+          for (let i = 0; i < ch.length; i++) sum += ch[i] * ch[i];
+          const rms = Math.sqrt(sum / ch.length);
+          meter.style.width = `${Math.min(100, Math.round(rms * 350))}%`;
+          const pcm = downsampleFloat32ToInt16(ch, micCtx.sampleRate, RATE);
+          const merged = new Int16Array(pcmCarry.length + pcm.length);
+          merged.set(pcmCarry, 0);
+          merged.set(pcm, pcmCarry.length);
+          let offset = 0;
+          while (offset + CHUNK_SAMPLES <= merged.length) {
+            const slice = merged.slice(offset, offset + CHUNK_SAMPLES);
+            ws.send(slice.buffer);
+            sentChunks++;
+            offset += CHUNK_SAMPLES;
+          }
+          pcmCarry = merged.slice(offset);
+        };
+        src.connect(micNode);
+        micNode.connect(micCtx.destination);
+        micBtn.classList.add("recording");
+        micBtn.textContent = "停止说话并提交";
+        addLog("MIC", `streaming 16kHz PCM16LE turn=${turn.slice(0, 8)} (native ${micCtx.sampleRate}Hz)`);
+      } catch (err) {
+        stopMicResources();
+        addLog("ERR", `麦克风启动失败: ${err.message || err}`);
+        setState("IDLE", "err");
+      }
+    };
+
+    function extractPcm16FromWav(buf) {
+      const dv = new DataView(buf);
+      if (dv.getUint32(0, false) !== 0x52494646) throw new Error("非 RIFF WAV 文件");
+      let off = 12;
+      while (off + 8 <= buf.byteLength) {
+        const id = dv.getUint32(off, false);
+        const size = dv.getUint32(off + 4, true);
+        if (id === 0x64617461) { // "data"
+          return new Uint8Array(buf, off + 8, Math.min(size, buf.byteLength - off - 8));
+        }
+        off += 8 + size + (size % 2);
+      }
+      throw new Error("WAV 缺少 data 块");
+    }
+
+    async function streamPcmBytes(pcmBytes) {
+      const turn = await beginTurn();
+      const chunkBytes = CHUNK_SAMPLES * 2;
+      for (let off = 0; off < pcmBytes.byteLength; off += chunkBytes) {
+        if (streamingAbort || currentTurn !== turn || !ws || ws.readyState !== WebSocket.OPEN) {
+          meter.style.width = "0%";
+          return;
+        }
+        const slice = pcmBytes.slice(off, Math.min(off + chunkBytes, pcmBytes.byteLength));
+        ws.send(slice.buffer);
+        sentChunks++;
+        meter.style.width = `${Math.min(100, Math.round(((off + slice.byteLength) / pcmBytes.byteLength) * 100))}%`;
+        await new Promise((r) => setTimeout(r, 95));
+      }
+      meter.style.width = "0%";
+      if (!streamingAbort && currentTurn === turn && ws && ws.readyState === WebSocket.OPEN) {
+        setState("FINALIZING", "busy");
+        const endMsg = { type: "end", turn };
+        ws.send(JSON.stringify(endMsg));
+        addLog("SEND", `${JSON.stringify(endMsg)} (chunks=${sentChunks})`);
+      }
+    }
+
+    sampleBtn.onclick = async () => {
+      try {
+        const resp = await fetch("/example-question.wav");
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const buf = await resp.arrayBuffer();
+        const pcm = extractPcm16FromWav(buf);
+        addLog("AUDIO", `loaded example-question.wav (${pcm.byteLength} PCM bytes)`);
+        await streamPcmBytes(pcm);
+      } catch (err) {
+        addLog("ERR", `样音发送失败: ${err.message || err}`);
+        setState("IDLE", "err");
+      }
+    };
+
+    fileInput.onchange = async (ev) => {
+      const file = ev.target.files[0];
+      ev.target.value = "";
+      if (!file) return;
+      try {
+        const raw = await file.arrayBuffer();
+        const decCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const decoded = await decCtx.decodeAudioData(raw.slice(0));
+        await decCtx.close();
+        const targetFrames = Math.ceil(decoded.duration * RATE);
+        const offCtx = new OfflineAudioContext(1, targetFrames, RATE);
+        const src = offCtx.createBufferSource();
+        src.buffer = decoded;
+        src.connect(offCtx.destination);
+        src.start(0);
+        const rendered = await offCtx.startRendering();
+        const f32 = rendered.getChannelData(0);
+        const i16 = downsampleFloat32ToInt16(f32, RATE, RATE);
+        addLog("AUDIO", `decoded ${file.name} -> ${i16.byteLength} bytes (16kHz mono PCM16LE)`);
+        await streamPcmBytes(new Uint8Array(i16.buffer));
+      } catch (err) {
+        addLog("ERR", `音频解码失败: ${err.message || err}`);
+        setState("IDLE", "err");
+      }
+    };
+
+    cancelBtn.onclick = () => {
+      streamingAbort = true;
+      stopMicResources();
+      if (currentTurn && ws && ws.readyState === WebSocket.OPEN) {
+        const msg = { type: "cancel", turn: currentTurn };
+        ws.send(JSON.stringify(msg));
+        addLog("SEND", JSON.stringify(msg));
+      }
+    };
+
+    reconnectBtn.onclick = () => {
+      if (ws) { try { ws.close(); } catch {} ws = null; }
+      fetch("/healthz").then((r) => r.json()).then((d) => {
+      if (d.llm && d.llm.enabled) {
+        llmBadge.className = "badge ok";
+        llmBadge.innerHTML = `<span class="dot"></span>AI: ${d.llm.model}`;
+      } else {
+        llmBadge.className = "badge";
+        llmBadge.innerHTML = `<span class="dot"></span>AI: 离线规则`;
+      }
+      const ttsHint = document.getElementById("ttsActiveHint");
+      if (ttsHint && d.tts) {
+        ttsHint.innerHTML = `当前生效 TTS：<code>${d.tts.engine}</code>（${d.tts.voice || "-"}），支持在 <code>.env</code> 中修改 <code>TTS_ENGINE</code> 切换为 <code>melo</code> / <code>matcha-baker</code> / <code>matcha-zh-en</code> / <code>edge</code> / <code>espeak</code>。`;
+      }
+    }).catch(() => {});
+
+    ensureConnected().catch(() => {});
+    };
+
+    clearLogBtn.onclick = () => { logEl.textContent = ""; };
+
+    fetch("/healthz").then((r) => r.json()).then((d) => {
+      if (d.llm && d.llm.enabled) {
+        llmBadge.className = "badge ok";
+        llmBadge.innerHTML = `<span class="dot"></span>AI: ${d.llm.model}`;
+      } else {
+        llmBadge.className = "badge";
+        llmBadge.innerHTML = `<span class="dot"></span>AI: 离线规则`;
+      }
+      const ttsHint = document.getElementById("ttsActiveHint");
+      if (ttsHint && d.tts) {
+        ttsHint.innerHTML = `当前生效 TTS：<code>${d.tts.engine}</code>（${d.tts.voice || "-"}），支持在 <code>.env</code> 中修改 <code>TTS_ENGINE</code> 切换为 <code>melo</code> / <code>matcha-baker</code> / <code>matcha-zh-en</code> / <code>edge</code> / <code>espeak</code>。`;
+      }
+    }).catch(() => {});
+
+    ensureConnected().catch(() => {});
+  </script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+# Example override for attaching to an existing external Nginx network
+# and binding QUIC UDP 18113 to specific LAN/VPN interfaces.
+# Copy to compose.override.yml (gitignored) on your deployment host if needed.
+services:
+  tesla-voice-service:
+    networks:
+      - http_main
+
+  tesla-voice-quic:
+    ports: !override
+      - "127.0.0.1:18113:18113/udp"
+      - "192.168.1.10:18113:18113/udp"
+    volumes:
+      - /path/to/your/ssl/tesla-voice-local:/certs:ro
+      - ./ha_devices.json:/config/ha_devices.json:ro
+    networks:
+      - http_main
+
+networks:
+  http_main:
+    name: http_main
+    external: true

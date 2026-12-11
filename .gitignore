@@ -1,0 +1,25 @@
+# Local secrets, personal HA devices, & host-specific overrides
+.env
+.env.*
+!.env.example
+ha_devices.json
+compose.override.yml
+scripts/.deploy.env
+
+# Offline ASR/TTS models & audio samples (stored locally / on host only)
+models/
+samples/
+certs/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Go build outputs & local test artifacts
+build/
+dist/
+*.log
+*.key
+!deploy/certs/*.pem

@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.git/
+.env
+.env.*
+models/
+nginx/
+certs/
+quic-gateway/
+*.log
+reply.wav

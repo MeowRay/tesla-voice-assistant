@@ -1,0 +1,135 @@
+services:
+  tesla-voice-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: local/tesla-voice-service:latest
+    container_name: tesla-voice-service
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      VOICE_HOST: "0.0.0.0"
+      VOICE_PORT: "18765"
+      VOICE_MODEL_DIR: /models/vosk-model-small-cn-0.22
+      VOICE_ALLOWED_ORIGINS: "${VOICE_ALLOWED_ORIGINS:-https://voice.example.com,https://assistant-api.prd.cnn1.vn.cloud.tesla.cn}"
+      VOICE_MAX_SESSIONS: "${VOICE_MAX_SESSIONS:-16}"
+      VOICE_LOG_LEVEL: "${VOICE_LOG_LEVEL:-INFO}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.openai.com}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_MODEL: "${LLM_MODEL:-gpt-4.1-mini}"
+      LLM_TIMEOUT: "${LLM_TIMEOUT:-12}"
+      LLM_MAX_TOKENS: "${LLM_MAX_TOKENS:-160}"
+      LLM_HISTORY_TURNS: "${LLM_HISTORY_TURNS:-6}"
+      LLM_SYSTEM_PROMPT: "${LLM_SYSTEM_PROMPT:-}"
+      TTS_ENGINE: "${TTS_ENGINE:-edge}"
+      TTS_VOICE: "${TTS_VOICE:-zh-CN-XiaoxiaoNeural}"
+      TTS_RATE: "${TTS_RATE:-+5%}"
+      TTS_SPEED: "${TTS_SPEED:-1.05}"
+      TTS_THREADS: "${TTS_THREADS:-8}"
+      TTS_MODELS_DIR: /models/tts
+      BLE_CONTROL_ENABLED: "${BLE_CONTROL_ENABLED:-false}"
+      BLE_PROXY_URL: "${BLE_PROXY_URL:-}"
+      BLE_PROXY_VIN: "${BLE_PROXY_VIN:-}"
+      BLE_CONFIRM_SENSITIVE: "${BLE_CONFIRM_SENSITIVE:-true}"
+      BLE_TIMEOUT_SEC: "${BLE_TIMEOUT_SEC:-18}"
+      HA_CONTROL_ENABLED: "${HA_CONTROL_ENABLED:-false}"
+      HA_DEVICES_FILE: "${HA_DEVICES_FILE:-/config/ha_devices.json}"
+      HA_TIMEOUT_SEC: "${HA_TIMEOUT_SEC:-12}"
+      REALTIME_API_KEY: "${REALTIME_API_KEY:-}"
+      WEB_SEARCH_ENABLED: "${WEB_SEARCH_ENABLED:-false}"
+      WEB_SEARCH_BASE_URL: "${WEB_SEARCH_BASE_URL:-}"
+      WEB_SEARCH_API_KEY: "${WEB_SEARCH_API_KEY:-}"
+      WEB_SEARCH_MODEL: "${WEB_SEARCH_MODEL:-gpt-4.1-mini}"
+      WEB_SEARCH_EFFORT: "${WEB_SEARCH_EFFORT:-}"
+      WEB_SEARCH_CONTEXT_SIZE: "${WEB_SEARCH_CONTEXT_SIZE:-low}"
+      WEB_SEARCH_TIMEOUT_SEC: "${WEB_SEARCH_TIMEOUT_SEC:-15}"
+      WEB_SEARCH_FALLBACK_URL: "${WEB_SEARCH_FALLBACK_URL:-}"
+      WEB_SEARCH_FALLBACK_API_KEY: "${WEB_SEARCH_FALLBACK_API_KEY:-}"
+      WEB_SEARCH_FALLBACK_MODEL: "${WEB_SEARCH_FALLBACK_MODEL:-gpt-4.1-mini}"
+      WEB_SEARCH_FALLBACK_EFFORT: "${WEB_SEARCH_FALLBACK_EFFORT:-}"
+    volumes:
+      - ./models/vosk-model-small-cn-0.22:/models/vosk-model-small-cn-0.22:ro
+      - ./models/tts:/models/tts:ro
+      - "${HA_DEVICES_HOST_FILE:-./ha_devices.example.json}:/config/ha_devices.json:ro"
+    networks:
+      - voice_net
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  tesla-voice-quic:
+    build:
+      context: ./quic-gateway
+      dockerfile: Dockerfile
+    image: local/tesla-voice-quic:latest
+    container_name: tesla-voice-quic
+    restart: unless-stopped
+    depends_on:
+      tesla-voice-service:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      QUIC_LISTEN_ADDR: "0.0.0.0:18113"
+      QUIC_HEALTH_ADDR: "127.0.0.1:18114"
+      QUIC_CERT_FILE: /certs/fullchain.pem
+      QUIC_KEY_FILE: /certs/server.key
+      VOICE_WS_URL: ws://tesla-voice-service:18765/ws
+      VOICE_BACKEND_MODE: "${VOICE_BACKEND_MODE:-realtime}"
+      REALTIME_WS_URL: "${REALTIME_WS_URL:-wss://api.openai.com/v1/realtime}"
+      REALTIME_API_KEY: "${REALTIME_API_KEY:-}"
+      REALTIME_MODEL: "${REALTIME_MODEL:-gpt-realtime}"
+      REALTIME_VOICE: "${REALTIME_VOICE:-marin}"
+      REALTIME_INSTRUCTIONS: "${REALTIME_INSTRUCTIONS:-}"
+      REALTIME_ECHO_GATE: "${REALTIME_ECHO_GATE:-true}"
+      BLE_CONTROL_ENABLED: "${BLE_CONTROL_ENABLED:-false}"
+      BLE_PROXY_URL: "${BLE_PROXY_URL:-}"
+      BLE_PROXY_VIN: "${BLE_PROXY_VIN:-}"
+      BLE_CONFIRM_SENSITIVE: "${BLE_CONFIRM_SENSITIVE:-true}"
+      BLE_TIMEOUT_SEC: "${BLE_TIMEOUT_SEC:-18}"
+      HA_CONTROL_ENABLED: "${HA_CONTROL_ENABLED:-false}"
+      HA_DEVICES_FILE: "${HA_DEVICES_FILE:-/config/ha_devices.json}"
+      HA_TIMEOUT_SEC: "${HA_TIMEOUT_SEC:-12}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.openai.com}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      WEB_SEARCH_ENABLED: "${WEB_SEARCH_ENABLED:-false}"
+      WEB_SEARCH_BASE_URL: "${WEB_SEARCH_BASE_URL:-}"
+      WEB_SEARCH_API_KEY: "${WEB_SEARCH_API_KEY:-}"
+      WEB_SEARCH_MODEL: "${WEB_SEARCH_MODEL:-gpt-4.1-mini}"
+      WEB_SEARCH_EFFORT: "${WEB_SEARCH_EFFORT:-}"
+      WEB_SEARCH_CONTEXT_SIZE: "${WEB_SEARCH_CONTEXT_SIZE:-low}"
+      WEB_SEARCH_TIMEOUT_SEC: "${WEB_SEARCH_TIMEOUT_SEC:-15}"
+      WEB_SEARCH_FALLBACK_URL: "${WEB_SEARCH_FALLBACK_URL:-}"
+      WEB_SEARCH_FALLBACK_API_KEY: "${WEB_SEARCH_FALLBACK_API_KEY:-}"
+      WEB_SEARCH_FALLBACK_MODEL: "${WEB_SEARCH_FALLBACK_MODEL:-gpt-4.1-mini}"
+      WEB_SEARCH_FALLBACK_EFFORT: "${WEB_SEARCH_FALLBACK_EFFORT:-}"
+    ports:
+      - "${QUIC_PORT_BIND:-18113:18113/udp}"
+    volumes:
+      - "${QUIC_CERTS_DIR:-./certs}:/certs:ro"
+      - "${HA_DEVICES_HOST_FILE:-./ha_devices.example.json}:/config/ha_devices.json:ro"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - voice_net
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  voice_net:
+    driver: bridge

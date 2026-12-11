@@ -1,0 +1,26 @@
+{
+  "instances": {
+    "home": {
+      "name": "home-ha",
+      "rest_url": "http://192.168.1.100:8123",
+      "token_env": "HA_HOME_TOKEN",
+      "mcp_url_env": "HA_HOME_MCP_URL"
+    }
+  },
+  "devices": {
+    "garage_door": {
+      "instance": "home",
+      "name": "车库门",
+      "aliases": ["院门", "大门"],
+      "kind": "idempotent_gate",
+      "state_entity": "binary_sensor.garage_door_status",
+      "open_state": "on",
+      "closed_state": "off",
+      "idempotent_script": "script.garage_door_idempotent",
+      "toggle_script": "script.garage_door_toggle",
+      "cooldown_sec": 6,
+      "confirm": false,
+      "description": "车库门（带门磁校验的幂等开关：关闭时说打开才触发一次，已打开则不重复操作）"
+    }
+  }
+}
