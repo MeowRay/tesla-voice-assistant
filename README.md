@@ -2,6 +2,14 @@
 
 面向 Tesla `2026.26+` 座舱 `car-assist`（QUIC ALPN `assistant-v1`）的自建双模式中文语音助手，支持直接接入车机原生语音流、蓝牙实车控车、Home Assistant 智能家居与实时联网搜索。
 
+## WX 交流群
+
+用微信扫码加入 **TSL VOICE**，一起交流车机语音助手和蓝牙控车的部署与使用。
+
+<img src="docs/images/wechat-group.png" alt="TSL VOICE 微信交流群二维码" width="300">
+
+二维码在 2026 年 12 月 28 日前有效。
+
 ## 核心能力
 
 - **OpenAI Realtime 实时端到端语音对话（主链路）**：Go QUIC 网关（`quic-gateway`）直连 OpenAI Realtime API，支持 `24 kHz` 双向流式音频、车机原生 `20ms` 帧/页 Ogg Opus 单向流播报、首包低延迟与 `reply_end` 回声门控。
